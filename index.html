@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
+<title>Guerra de Times</title>
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:#000;overflow:hidden;font-family:"Arial Black",Impact,system-ui,sans-serif;color:#fff}
+#palco{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);aspect-ratio:9/16;height:min(100dvh,calc(100vw*16/9));background:linear-gradient(#0a3d22,#062914);container-type:size;display:flex;flex-direction:column;padding:1.2cqh 2.5cqw;gap:.6cqh}
+h1{text-align:center;font-size:4.6cqh;letter-spacing:.2cqw;line-height:1.1}
+#topo{display:flex;align-items:center;gap:2cqw;font-size:1.7cqh}
+#timer{background:#000;border:.3cqh solid var(--o);color:var(--o);border-radius:3cqh;padding:.4cqh 2.5cqw;font-size:2.4cqh;min-width:18cqw;text-align:center}
+:root{--o:#ffd600}
+#topo span{flex:1;background:#000a;border-radius:1cqh;padding:.8cqh 2cqw}
+#duelos{flex:1;display:grid;grid-template-rows:repeat(10,1fr);gap:.6cqh;min-height:0}
+.d{position:relative;display:grid;grid-template-columns:37fr 26fr 37fr;background:#0c0c0c;border-radius:1cqh;overflow:hidden}
+.t{display:flex;flex-direction:column;justify-content:center;padding:0 3cqw;background:linear-gradient(90deg,var(--c),#0000 130%)}
+.t.b{align-items:flex-end;text-align:right;background:linear-gradient(270deg,var(--c),#0000 130%)}
+.t b{font-size:2.1cqh;white-space:nowrap}.t small{font-size:1.25cqh;opacity:.85}
+.m{display:flex;flex-direction:column;align-items:center;justify-content:center}
+.m b{font-size:3.4cqh}.m small{font-size:1cqh;color:#bbb;text-align:center}
+.w{color:var(--o)}
+.bar{position:absolute;left:0;bottom:0;width:100%;height:.55cqh;background:var(--cb)}
+.bar i{display:block;height:100%;width:50%;background:var(--ca);transition:width .3s}
+#feed{height:7.5cqh;display:flex;flex-direction:column;justify-content:flex-end;font-size:1.55cqh;gap:.3cqh}
+#feed div{background:#000a;border-radius:1cqh;padding:.3cqh 2cqw;white-space:nowrap;overflow:hidden}
+#rodape{text-align:center;font-size:1.3cqh;color:#aaa}
+#fs{position:fixed;right:10px;top:10px;background:#fff2;color:#fff;border:0;border-radius:8px;padding:8px 12px;font:14px system-ui;cursor:pointer;z-index:9}
+#inicio{position:fixed;inset:0;background:#062914;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:20;font-size:18px;padding:20px;text-align:center}
+#inicio[hidden]{display:none}#inicio input,#inicio button{font:inherit;padding:12px 16px;border-radius:10px;border:0;max-width:100%}
+#inicio button{background:var(--o);font-weight:bold}#inicio a{color:#9cf;font:14px system-ui}
+:fullscreen #fs{display:none}:fullscreen{cursor:none}
+</style>
+</head>
+<body>
+<form id="inicio" hidden><h2>GUERRA DE TIMES</h2><input id="usr" placeholder="seu @ do TikTok" autocapitalize="off" autocomplete="off" autocorrect="off"><button>Começar</button><a href="?teste">Modo teste</a></form>
+<button id="fs">Tela cheia (F)</button>
+<div id="palco">
+  <h1>GUERRA DE TIMES</h1>
+  <div id="topo"><div id="timer">7:00</div><span>Manda o presente do teu time!</span></div>
+  <div id="duelos"></div>
+  <div id="feed"></div>
+  <div id="rodape">Cada presente = 1 ponto · quem tiver mais no fim ganha</div>
+</div>
+<script>
+// [título, [nome, cor, [presentes]], [nome, cor, [presentes]]]
+// Ajuste os nomes dos presentes conforme aparecem no console do servidor.
+const DUELOS=[
+["GRE-NAL",["GRÊMIO","#0078c8",["Chimarrão"]],["INTER","#c8141e",["Rosa","Rose"]]],
+["CLÁSSICO DOS MILHÕES",["FLAMENGO","#c81e1e",["Batida"]],["VASCO","#2d2d2d",["GG"]]],
+["CLÁSSICO MINEIRO",["ATLÉTICO-MG","#191919",["TikTok"]],["CRUZEIRO","#1446aa",["Sorvete"]]],
+["DERBY PAULISTA",["CORINTHIANS","#232323",["Clássicas"]],["PALMEIRAS","#14823c",["Bastão"]]],
+["SAN-SÃO",["SÃO PAULO","#c81e28",["Estilo livre"]],["SANTOS","#464646",["Piscadinha"]]],
+["BA-VI",["BAHIA","#145ac8",["Pop"]],["VITÓRIA","#c8141e",["Bolo"]]],
+["CLÁSSICO-REI",["CEARÁ","#373737",["Dallah"]],["FORTALEZA","#1e46aa",["Incrível"]]],
+["ATLETIBA",["CORITIBA","#14823c",["Heart Me"]],["ATHLETICO-PR","#c8141e",["Mantap"]]],
+["CLÁSSICO VOVÔ",["BOTAFOGO","#232323",["Rosa branca"]],["FLUMINENSE","#821432",["Live Fest"]]],
+["RE-PA",["REMO","#143282",["Bengala doce"]],["PAYSANDU","#1e78c8",["Amo você"]]]
+];
+const DURACAO=7*60, PAUSA=15;
+
+const $=s=>document.querySelector(s);
+const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+const mapa={}, linhas=[];
+let est=[], fim=false, fimEm=0;
+
+DUELOS.forEach(([tit,A,B],i)=>{
+  [A,B].forEach((t,lado)=>t[2].forEach(p=>mapa[norm(p)]=[i,lado]));
+  const d=document.createElement('div');d.className='d';
+  d.style.setProperty('--ca',A[1]);d.style.setProperty('--cb',B[1]);
+  d.innerHTML=`<div class="t" style="--c:${A[1]}"><b>${A[0]}</b><small>${A[2][0]}</small></div>
+  <div class="m"><b>0 x 0</b><small>${tit}</small></div>
+  <div class="t b" style="--c:${B[1]}"><b>${B[0]}</b><small>${B[2][0]}</small></div>
+  <div class="bar"><i></i></div>`;
+  $('#duelos').appendChild(d);
+  linhas.push({n:[d.querySelector('.t b'),d.querySelector('.t.b b')],p:d.querySelector('.m b'),bar:d.querySelector('.bar i')});
+});
+
+function desenhar(i){
+  const [a,b]=est[i], l=linhas[i], tot=a+b;
+  l.p.textContent=a+' x '+b;
+  l.bar.style.width=(tot?a/tot*100:50)+'%';
+  l.n[0].classList.toggle('w',fim&&a>b);
+  l.n[1].classList.toggle('w',fim&&b>a);
+}
+
+function novaRodada(){
+  est=DUELOS.map(()=>[0,0]);fim=false;fimEm=Date.now()+DURACAO*1000;
+  est.forEach((_,i)=>desenhar(i));
+}
+
+function somar(presente,qtd,usuario){
+  if(fim)return;
+  const alvo=mapa[norm(presente)];if(!alvo)return;
+  const [i,lado]=alvo;qtd=Math.min(Math.max(Math.floor(qtd)||1,1),1000);
+  est[i][lado]+=qtd;desenhar(i);
+  const f=document.createElement('div');
+  f.textContent=`${usuario||'alguém'} enviou ${presente} x${qtd}  →  ${DUELOS[i][lado+1][0]}`;
+  f.style.borderLeft='1cqh solid '+DUELOS[i][lado+1][1];
+  $('#feed').appendChild(f);
+  while($('#feed').children.length>3)$('#feed').firstChild.remove();
+  setTimeout(()=>f.remove(),6000);
+}
+
+setInterval(()=>{
+  if(fim)return;
+  const r=Math.max(0,Math.round((fimEm-Date.now())/1000));
+  $('#timer').textContent=Math.floor(r/60)+':'+String(r%60).padStart(2,'0');
+  if(r<=0){fim=true;$('#timer').textContent='FIM!';est.forEach((_,i)=>desenhar(i));setTimeout(novaRodada,PAUSA*1000);}
+},250);
+
+// presentes reais (servidor local) ou simulação (?teste ou arquivo aberto direto)
+if(location.search.includes('teste')||location.protocol==='file:'){
+  setInterval(()=>{
+    const d=DUELOS[Math.floor(Math.random()*10)],lado=Math.random()<.5?1:2;
+    somar(d[lado][2][0],1+Math.floor(Math.random()*5),'teste'+Math.floor(Math.random()*99));
+  },400);
+}else{
+  const user=new URLSearchParams(location.search).get('user');
+  if(!user){
+    $('#inicio').hidden=false;
+    $('#inicio').onsubmit=e=>{e.preventDefault();const v=$('#usr').value.trim().replace(/^@/,'');if(v)location.search='?user='+encodeURIComponent(v);};
+  }else{
+    new EventSource('/eventos?user='+encodeURIComponent(user)).onmessage=e=>JSON.parse(e.data).forEach(g=>somar(g.p,g.q,g.u));
+  }
+}
+
+// tela cheia
+if(!document.documentElement.requestFullscreen)$('#fs').style.display='none'; // iPhone não tem tela cheia por API
+let wl;async function acordar(){try{wl=await navigator.wakeLock.request('screen')}catch(e){}}
+addEventListener('pointerdown',acordar,{once:true});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)acordar()});
+const tela=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+$('#fs').onclick=tela;addEventListener('dblclick',tela);
+addEventListener('keydown',e=>{if(e.key==='f'||e.key==='F')tela()});
+
+novaRodada();
+</script>
+</body>
+</html>
