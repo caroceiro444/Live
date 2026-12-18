@@ -1,0 +1,10 @@
+{
+  "name": "guerra-de-times-site",
+  "version": "1.0.0",
+  "main": "servidor.js",
+  "engines": { "node": "22.x" },
+  "scripts": { "start": "node servidor.js" },
+  "dependencies": {
+    "tiktok-live-connector": "^1.2.0"
+  }
+}
